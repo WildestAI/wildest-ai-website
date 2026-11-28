@@ -239,9 +239,16 @@ function cssIdentifierAt(value, start) {
     if (character !== '\\' || index + 1 >= value.length) break;
     const escape = value.slice(index).match(/^\\([0-9a-f]{1,6})(?:[\t\n\f\r ]+)?|^\\(.)/i);
     if (!escape) break;
-    decoded += escape[1] === undefined
-      ? escape[2]
-      : String.fromCodePoint(Number.parseInt(escape[1], 16));
+    if (escape[1] === undefined) {
+      decoded += escape[2];
+    } else {
+      const codePoint = Number.parseInt(escape[1], 16);
+      decoded += String.fromCodePoint(
+        codePoint === 0 || codePoint > 0x10ffff || (codePoint >= 0xd800 && codePoint <= 0xdfff)
+          ? 0xfffd
+          : codePoint,
+      );
+    }
     index += escape[0].length;
   }
   return { decoded, end: index };
@@ -504,6 +511,10 @@ assert.throws(
 assert.doesNotThrow(
   () => assertOfflineStandaloneReport('<div style="background-image: u\\72l(images/tracker.png)"></div>'),
   'offline gate must allow local resources from escaped CSS function names',
+);
+assert.doesNotThrow(
+  () => assertOfflineStandaloneReport('<style>.\\110000 { color: red; }</style>'),
+  'offline gate must safely normalize out-of-range CSS escapes',
 );
 assert.throws(
   () => assertOfflineStandaloneReport(`<style>

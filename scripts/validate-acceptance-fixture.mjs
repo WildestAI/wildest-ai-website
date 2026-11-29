@@ -394,6 +394,9 @@ function assertOfflineStandaloneReport(html) {
     if (node.tagName === 'iframe' && attributeValue(node, 'srcdoc') !== undefined) {
       assert.fail('standalone report must not define an iframe srcdoc document');
     }
+    if (node.tagName === 'iframe' && /^data:/i.test(normalizeUrlValue(attributeValue(node, 'src') ?? ''))) {
+      assert.fail('standalone report must not define an iframe data document');
+    }
     const resourceAttributes = [
       ...(automaticResourceAttributes.get(node.tagName) ?? []),
       ...(node.tagName === 'input' && attributeValue(node, 'type')?.toLowerCase() === 'image' ? ['src'] : []),
@@ -502,6 +505,11 @@ assert.throws(
   () => assertOfflineStandaloneReport('<iframe srcdoc="<img src=\'https://example.invalid/tracker.png\'>"></iframe>'),
   /must not define an iframe srcdoc document/,
   'offline gate must reject embedded iframe documents',
+);
+assert.throws(
+  () => assertOfflineStandaloneReport('<iframe src="data:text/html,%3Cimg%20src%3D%22https%3A%2F%2Fexample.invalid%2Ftracker.png%22%3E"></iframe>'),
+  /must not define an iframe data document/,
+  'offline gate must reject iframe data documents that could load remote resources',
 );
 assert.throws(
   () => assertOfflineStandaloneReport('<div style="background-image: url(https:\\2f\\2f example.invalid/tracker.png)"></div>'),

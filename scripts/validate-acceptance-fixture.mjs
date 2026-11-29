@@ -237,7 +237,7 @@ function cssIdentifierAt(value, start) {
       continue;
     }
     if (character !== '\\' || index + 1 >= value.length) break;
-    const escape = value.slice(index).match(/^\\([0-9a-f]{1,6})(?:[\t\n\f\r ]+)?|^\\(.)/i);
+    const escape = value.slice(index).match(/^\\([0-9a-f]{1,6})(?:\r\n|[\t\n\f\r ])?|^\\(.)/i);
     if (!escape) break;
     if (escape[1] === undefined) {
       decoded += escape[2];
@@ -609,6 +609,10 @@ assert.throws(
 assert.doesNotThrow(
   () => assertOfflineStandaloneReport('<style>@\\69mport"styles/local.css";</style>'),
   'offline gate must allow local escaped CSS imports',
+);
+assert.doesNotThrow(
+  () => assertOfflineStandaloneReport('<style>@\\69  mport"https://example.invalid/tracker.css";</style>'),
+  'offline gate must preserve a second whitespace character after a hexadecimal CSS escape',
 );
 
 const standaloneHrefUrls = extractAnchorHrefs(standaloneHtml)

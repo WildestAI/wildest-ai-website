@@ -226,12 +226,16 @@ function isOutsideCssString(value, end) {
   return quote === undefined;
 }
 
+function isCssIdentifierCharacter(character) {
+  return /[a-z0-9_-]/i.test(character) || (character?.codePointAt(0) ?? 0) >= 0x80;
+}
+
 function cssIdentifierAt(value, start) {
   let decoded = '';
   let index = start;
   while (index < value.length) {
     const character = value[index];
-    if (/[a-z0-9_-]/i.test(character)) {
+    if (isCssIdentifierCharacter(character)) {
       decoded += character;
       index += 1;
       continue;
@@ -271,8 +275,8 @@ function cssFunctions(value, name) {
     }
     const identifier = cssIdentifierAt(value, index);
     if (identifier.decoded.toLowerCase() !== expression
-      || /[a-z0-9_-]/i.test(value[index - 1] ?? '')
-      || /[a-z0-9_-]/i.test(value[identifier.end] ?? '')) continue;
+      || isCssIdentifierCharacter(value[index - 1])
+      || isCssIdentifierCharacter(value[identifier.end])) continue;
     let cursor = identifier.end;
     while (/[\t\n\f\r ]/.test(value[cursor] ?? '')) cursor += 1;
     if (value[cursor] !== '(') continue;
@@ -516,6 +520,10 @@ assert.throws(
 assert.doesNotThrow(
   () => assertOfflineStandaloneReport('<div style="background-image: u\\72l(images/tracker.png)"></div>'),
   'offline gate must allow local resources from escaped CSS function names',
+);
+assert.doesNotThrow(
+  () => assertOfflineStandaloneReport('<style>.report { background-image: éurl(https://example.invalid/tracker.png); }</style>'),
+  'offline gate must not treat a longer CSS function identifier as url()',
 );
 assert.doesNotThrow(
   () => assertOfflineStandaloneReport('<style>.\\110000 { color: red; }</style>'),

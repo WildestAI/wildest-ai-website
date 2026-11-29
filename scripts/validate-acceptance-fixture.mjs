@@ -320,8 +320,13 @@ function cssResourceUrls(value) {
     const trimmed = argument.trimStart();
     addUrl(cssString(trimmed) ?? trimmed.match(/^([^\t\n\f\r )]+)/)?.[1]);
   }
-  for (const match of css.matchAll(/@import\s*(?:"([^"]*)"|'([^']*)')/gi)) {
-    if (isOutsideCssString(css, match.index)) addUrl(match[1] ?? match[2]);
+  for (let index = 0; index < css.length; index += 1) {
+    if (css[index] !== '@' || !isOutsideCssString(css, index)) continue;
+    const identifier = cssIdentifierAt(css, index + 1);
+    if (identifier.decoded.toLowerCase() !== 'import') continue;
+    let cursor = identifier.end;
+    while (/[\t\n\f\r ]/.test(css[cursor] ?? '')) cursor += 1;
+    addUrl(cssString(css.slice(cursor)));
   }
   for (const argument of cssFunctions(css, 'image-set')) {
     let depth = 0;
@@ -595,6 +600,15 @@ assert.doesNotThrow(
 assert.doesNotThrow(
   () => assertOfflineStandaloneReport('<style>/* @import"https://example.invalid/unused.css"; */</style>'),
   'offline gate must ignore commented CSS imports',
+);
+assert.throws(
+  () => assertOfflineStandaloneReport('<style>@\\69mport"https://example.invalid/tracker.css";</style>'),
+  /styles must not load a network resource/,
+  'offline gate must decode escaped CSS import identifiers',
+);
+assert.doesNotThrow(
+  () => assertOfflineStandaloneReport('<style>@\\69mport"styles/local.css";</style>'),
+  'offline gate must allow local escaped CSS imports',
 );
 
 const standaloneHrefUrls = extractAnchorHrefs(standaloneHtml)

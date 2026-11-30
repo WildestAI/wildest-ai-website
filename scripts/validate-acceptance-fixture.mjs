@@ -202,6 +202,10 @@ function cssWithoutComments(value) {
       else if (character === quote || character === '\n' || character === '\r' || character === '\f') quote = undefined;
       continue;
     }
+    if (character === '\\') {
+      result += character + (value[++index] ?? '');
+      continue;
+    }
     if (character === '"' || character === "'") {
       quote = character;
       result += character;
@@ -543,6 +547,11 @@ assert.throws(
   () => assertOfflineStandaloneReport('<div style="background-image: url(https:\\2f\\2f example.invalid/tracker.png)"></div>'),
   /styles must not load a network resource/,
   'offline gate must reject CSS-escaped remote style URLs',
+);
+assert.throws(
+  () => assertOfflineStandaloneReport('<div style="background:\\/*;background-image:url(https://example.invalid/x.png);*/">visible</div>'),
+  /styles must not load a network resource/,
+  'offline gate must not treat an escaped slash as a CSS comment opener',
 );
 assert.doesNotThrow(
   () => assertOfflineStandaloneReport('<div style="background-image: url(images/tracker.png)"></div>'),

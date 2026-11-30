@@ -273,6 +273,12 @@ function cssFunctions(value, name) {
       quote = character;
       continue;
     }
+    if (/[\t\n\f\r ]/.test(character)) {
+      let cursor = index + 1;
+      while (/[\t\n\f\r ]/.test(value[cursor] ?? '')) cursor += 1;
+      index = cursor - 1;
+      continue;
+    }
     const identifier = cssIdentifierAt(value, index);
     const cursorAfterIdentifier = identifier.end;
     let cursor = cursorAfterIdentifier;
@@ -563,6 +569,10 @@ assert.throws(
   () => assertOfflineStandaloneReport(`<style>.${'é'.repeat(50_000)} { background-image: url(https://example.invalid/tracker.png); }</style>`),
   /styles must not load a network resource/,
   'offline gate must scan past long non-function identifiers without hiding later remote resources',
+);
+assert.doesNotThrow(
+  () => assertOfflineStandaloneReport(`<style>/* ${'x'.repeat(50_000)} */</style>`),
+  'offline gate must scan long resource-free comments without quadratic whitespace rescans',
 );
 assert.throws(
   () => assertOfflineStandaloneReport(`<style>

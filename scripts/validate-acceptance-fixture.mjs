@@ -274,10 +274,16 @@ function cssFunctions(value, name) {
       continue;
     }
     const identifier = cssIdentifierAt(value, index);
+    const cursorAfterIdentifier = identifier.end;
+    let cursor = cursorAfterIdentifier;
+    while (/[\t\n\f\r ]/.test(value[cursor] ?? '')) cursor += 1;
     if (identifier.decoded.toLowerCase() !== expression
       || isCssIdentifierCharacter(value[index - 1])
-      || isCssIdentifierCharacter(value[identifier.end])) continue;
-    let cursor = identifier.end;
+      || isCssIdentifierCharacter(value[cursorAfterIdentifier])) {
+      // Keep scanning non-matching function arguments for nested resource functions.
+      if (value[cursor] !== '(' && cursorAfterIdentifier > index) index = cursorAfterIdentifier - 1;
+      continue;
+    }
     while (/[\t\n\f\r ]/.test(value[cursor] ?? '')) cursor += 1;
     if (value[cursor] !== '(') continue;
     const start = ++cursor;
@@ -536,6 +542,11 @@ assert.doesNotThrow(
 assert.doesNotThrow(
   () => assertOfflineStandaloneReport('<style>.\\110000 { color: red; }</style>'),
   'offline gate must safely normalize out-of-range CSS escapes',
+);
+assert.throws(
+  () => assertOfflineStandaloneReport(`<style>.${'é'.repeat(50_000)} { background-image: url(https://example.invalid/tracker.png); }</style>`),
+  /styles must not load a network resource/,
+  'offline gate must scan past long non-function identifiers without hiding later remote resources',
 );
 assert.throws(
   () => assertOfflineStandaloneReport(`<style>

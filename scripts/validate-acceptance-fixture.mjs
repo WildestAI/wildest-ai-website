@@ -335,7 +335,10 @@ function cssString(value) {
 }
 
 function cssResourceUrls(value) {
-  const css = cssWithoutComments(value);
+  // CSS input preprocessing turns CRLF into a single LF before tokenization.
+  // Do this before quote/escape scanning so a backslash-continuation consumes
+  // the normalized newline rather than leaving its LF half behind.
+  const css = cssWithoutComments(value.replace(/\r\n/g, '\n'));
   const urls = [];
   const addUrl = (url) => {
     if (url !== undefined) urls.push(decodeCssEscapes(url));
@@ -597,6 +600,11 @@ div { content:"\n; background-image:url(https://example.invalid/tracker.png) }
 </style><div>visible</div>`),
   /styles must not load a network resource/,
   'offline gate must recover from an unescaped newline in a CSS string',
+);
+assert.throws(
+  () => assertOfflineStandaloneReport('<div style=\'content:"x\\&#13;&#10;"; background-image:url(https://example.invalid/tracker.png)\'></div>'),
+  /styles must not load a network resource/,
+  'offline gate must preserve an escaped CRLF continuation in CSS strings',
 );
 assert.throws(
   () => assertOfflineStandaloneReport(`<div style="background-image: image-set('https://example.invalid/tracker.png' 1x)"></div>`),

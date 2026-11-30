@@ -185,9 +185,18 @@ function srcsetUrls(value) {
   return value.split(',').map((candidate) => candidate.trim().split(/[\t\n\f\r ]+/, 1)[0]).filter(Boolean);
 }
 
+function decodeCssCodePoint(hex) {
+  const codePoint = Number.parseInt(hex, 16);
+  return String.fromCodePoint(
+    codePoint === 0 || codePoint > 0x10ffff || (codePoint >= 0xd800 && codePoint <= 0xdfff)
+      ? 0xfffd
+      : codePoint,
+  );
+}
+
 function decodeCssEscapes(value) {
   return value.replace(/\\([0-9a-f]{1,6})(?:[\t\n\f\r ]+)?|\\(.)/gi, (_, hex, escaped) => (
-    hex === undefined ? escaped : String.fromCodePoint(Number.parseInt(hex, 16))
+    hex === undefined ? escaped : decodeCssCodePoint(hex)
   ));
 }
 
@@ -250,12 +259,7 @@ function cssIdentifierAt(value, start) {
     if (escape[1] === undefined) {
       decoded += escape[2];
     } else {
-      const codePoint = Number.parseInt(escape[1], 16);
-      decoded += String.fromCodePoint(
-        codePoint === 0 || codePoint > 0x10ffff || (codePoint >= 0xd800 && codePoint <= 0xdfff)
-          ? 0xfffd
-          : codePoint,
-      );
+      decoded += decodeCssCodePoint(escape[1]);
     }
     index += escape[0].length;
   }
@@ -572,7 +576,11 @@ assert.doesNotThrow(
 );
 assert.doesNotThrow(
   () => assertOfflineStandaloneReport('<style>.\\110000 { color: red; }</style>'),
-  'offline gate must safely normalize out-of-range CSS escapes',
+  'offline gate must safely normalize out-of-range CSS escapes in selectors',
+);
+assert.doesNotThrow(
+  () => assertOfflineStandaloneReport('<style>.report { background-image: url("images/\\110000.png"); }</style>'),
+  'offline gate must safely normalize out-of-range CSS escapes in resource URLs',
 );
 assert.throws(
   () => assertOfflineStandaloneReport(`<style>.${'é'.repeat(50_000)} { background-image: url(https://example.invalid/tracker.png); }</style>`),

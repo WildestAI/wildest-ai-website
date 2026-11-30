@@ -388,6 +388,11 @@ function assertOfflineStandaloneReport(html) {
     ['object', ['data']],
     ['image', ['href', 'xlink:href']],
   ]);
+  const documentSourceAttributes = new Map([
+    ['iframe', 'src'],
+    ['embed', 'src'],
+    ['object', 'data'],
+  ]);
   const networkReference = /^(?:(?:https?:)?\/\/|https?:)/i;
   const hasNetworkReference = (value) => networkReference.test(normalizeUrlValue(value));
   const cssHasNetworkReference = (value) => cssResourceUrls(value).some(hasNetworkReference);
@@ -400,8 +405,9 @@ function assertOfflineStandaloneReport(html) {
     if (node.tagName === 'iframe' && attributeValue(node, 'srcdoc') !== undefined) {
       assert.fail('standalone report must not define an iframe srcdoc document');
     }
-    if (node.tagName === 'iframe' && /^data:/i.test(normalizeUrlValue(attributeValue(node, 'src') ?? ''))) {
-      assert.fail('standalone report must not define an iframe data document');
+    const documentSourceAttribute = documentSourceAttributes.get(node.tagName);
+    if (documentSourceAttribute && /^data:/i.test(normalizeUrlValue(attributeValue(node, documentSourceAttribute) ?? ''))) {
+      assert.fail(`standalone report must not define a data document: <${node.tagName} ${documentSourceAttribute}>`);
     }
     const resourceAttributes = [
       ...(automaticResourceAttributes.get(node.tagName) ?? []),
@@ -512,10 +518,20 @@ assert.throws(
   /must not define an iframe srcdoc document/,
   'offline gate must reject embedded iframe documents',
 );
-assert.throws(
-  () => assertOfflineStandaloneReport('<iframe src="data:text/html,%3Cimg%20src%3D%22https%3A%2F%2Fexample.invalid%2Ftracker.png%22%3E"></iframe>'),
-  /must not define an iframe data document/,
-  'offline gate must reject iframe data documents that could load remote resources',
+for (const embeddedDocument of [
+  '<iframe src="data:text/html,%3Cimg%20src%3D%22https%3A%2F%2Fexample.invalid%2Ftracker.png%22%3E"></iframe>',
+  '<embed src="data:text/html,%3Cimg%20src%3D%22https%3A%2F%2Fexample.invalid%2Ftracker.png%22%3E">',
+  '<object data="data:text/html,%3Cimg%20src%3D%22https%3A%2F%2Fexample.invalid%2Ftracker.png%22%3E"></object>',
+]) {
+  assert.throws(
+    () => assertOfflineStandaloneReport(embeddedDocument),
+    /must not define a data document/,
+    'offline gate must reject data documents that could load remote resources',
+  );
+}
+assert.doesNotThrow(
+  () => assertOfflineStandaloneReport('<img src="data:image/png;base64,AAAA">'),
+  'offline gate must allow ordinary inline image data',
 );
 assert.throws(
   () => assertOfflineStandaloneReport('<div style="background-image: url(https:\\2f\\2f example.invalid/tracker.png)"></div>'),

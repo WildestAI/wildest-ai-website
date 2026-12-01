@@ -404,6 +404,7 @@ function assertOfflineStandaloneReport(html) {
     ['embed', ['src']],
     ['object', ['data']],
     ['image', ['href', 'xlink:href']],
+    ['use', ['href', 'xlink:href']],
   ]);
   const documentSourceAttributes = new Map([
     ['iframe', 'src'],
@@ -531,6 +532,15 @@ assert.throws(
 assert.doesNotThrow(
   () => assertOfflineStandaloneReport('<svg><image href="images/tracker.png" /></svg>'),
   'offline gate must allow local SVG image resources',
+);
+assert.throws(
+  () => assertOfflineStandaloneReport('<svg><use href="https://example.invalid/icons.svg#icon" /></svg>'),
+  /must not load a network resource/,
+  'offline gate must reject remote external SVG use documents',
+);
+assert.doesNotThrow(
+  () => assertOfflineStandaloneReport('<svg><use xlink:href="#icon" /></svg>'),
+  'offline gate must allow same-document SVG use references',
 );
 for (const svgImage of [
   '<svg><image xlink:href="images/local.png" href="https://example.invalid/tracker.png" /></svg>',

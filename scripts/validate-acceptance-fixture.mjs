@@ -410,7 +410,9 @@ function assertOfflineStandaloneReport(html) {
     ['embed', 'src'],
     ['object', 'data'],
   ]);
-  const networkReference = /^(?:(?:https?:)?\/\/|https?:)/i;
+  // Browsers normalize backslashes in special-scheme URLs, so mixed slash forms
+  // at the start of a resource reference can also introduce a remote authority.
+  const networkReference = /^(?:(?:https?:)?[\\/]{2}|https?:)/i;
   const hasNetworkReference = (value) => networkReference.test(normalizeUrlValue(value));
   const cssHasNetworkReference = (value) => cssResourceUrls(value).some(hasNetworkReference);
 
@@ -461,6 +463,16 @@ assert.throws(
   () => assertOfflineStandaloneReport('<img src="https:example.invalid/tracker.png">'),
   /must not load a network resource/,
   'offline gate must reject remote automatic resources without slash-prefixed schemes',
+);
+assert.throws(
+  () => assertOfflineStandaloneReport('<img src="\\\\example.invalid/tracker.png">'),
+  /must not load a network resource/,
+  'offline gate must reject backslash authority automatic resources',
+);
+assert.throws(
+  () => assertOfflineStandaloneReport('<img src="/\\example.invalid/tracker.png">'),
+  /must not load a network resource/,
+  'offline gate must reject mixed-separator authority automatic resources',
 );
 assert.doesNotThrow(
   () => assertOfflineStandaloneReport('<img src="images/local.png">'),

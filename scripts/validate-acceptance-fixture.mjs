@@ -434,6 +434,7 @@ function assertOfflineStandaloneReport(html) {
     const resourceAttributes = [
       ...(automaticResourceAttributes.get(node.tagName) ?? []),
       ...(node.tagName === 'input' && attributeValue(node, 'type')?.toLowerCase() === 'image' ? ['src'] : []),
+      ...(node.tagName === 'script' && node.namespaceURI === 'http://www.w3.org/2000/svg' ? ['href', 'xlink:href'] : []),
     ];
     for (const attribute of resourceAttributes) {
       const value = attributeValue(node, attribute);
@@ -543,6 +544,20 @@ assert.throws(
 assert.doesNotThrow(
   () => assertOfflineStandaloneReport('<svg><use xlink:href="#icon" /></svg>'),
   'offline gate must allow same-document SVG use references',
+);
+for (const svgScript of [
+  '<svg><script href="https://example.invalid/script.js"></script></svg>',
+  '<svg><script xlink:href="https://example.invalid/script.js"></script></svg>',
+]) {
+  assert.throws(
+    () => assertOfflineStandaloneReport(svgScript),
+    /must not load a network resource/,
+    'offline gate must reject remote SVG script resources',
+  );
+}
+assert.doesNotThrow(
+  () => assertOfflineStandaloneReport('<svg><script>/* inline */</script></svg>'),
+  'offline gate must allow inline SVG scripts',
 );
 for (const svgImage of [
   '<svg><image xlink:href="images/local.png" href="https://example.invalid/tracker.png" /></svg>',

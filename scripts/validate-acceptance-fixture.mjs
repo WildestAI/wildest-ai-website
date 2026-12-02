@@ -178,7 +178,9 @@ function attributeValue(node, qualifiedName) {
 }
 
 function normalizeUrlValue(value) {
-  return value.replace(/[\t\n\f\r ]/g, '');
+  return value
+    .replace(/^[\0-\x20]+|[\0-\x20]+$/g, '')
+    .replace(/[\t\n\f\r ]/g, '');
 }
 
 function srcsetUrls(value) {
@@ -492,6 +494,11 @@ assert.throws(
   () => assertOfflineStandaloneReport('<img src=" \nhttps://example.invalid/tracker.png">'),
   /must not load a network resource/,
   'offline gate must normalize browser URL whitespace',
+);
+assert.throws(
+  () => assertOfflineStandaloneReport('<img src="&#1;https://example.invalid/tracker.png">'),
+  /must not load a network resource/,
+  'offline gate must normalize leading C0 controls before resolving resource URLs',
 );
 assert.throws(
   () => assertOfflineStandaloneReport('<img srcset="local.png 1x, https://example.invalid/tracker.png 2x">'),

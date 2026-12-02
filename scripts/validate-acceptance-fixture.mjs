@@ -355,7 +355,8 @@ function cssResourceUrls(value) {
     while (/[\t\n\f\r ]/.test(css[cursor] ?? '')) cursor += 1;
     addUrl(cssString(css.slice(cursor)));
   }
-  for (const argument of cssFunctions(css, 'image-set')) {
+  for (const imageSetName of ['image-set', '-webkit-image-set']) {
+    for (const argument of cssFunctions(css, imageSetName)) {
     let depth = 0;
     let quote;
     let candidateStart = 0;
@@ -373,9 +374,10 @@ function cssResourceUrls(value) {
         candidateStart = index + 1;
       }
     }
-    for (const candidate of candidates) {
-      if (/^url\s*\(/i.test(candidate)) continue;
-      addUrl(cssString(candidate));
+      for (const candidate of candidates) {
+        if (/^url\s*\(/i.test(candidate)) continue;
+        addUrl(cssString(candidate));
+      }
     }
   }
   return urls;
@@ -659,6 +661,15 @@ assert.doesNotThrow(
 assert.doesNotThrow(
   () => assertOfflineStandaloneReport(`<style>.report { background-image: image-set(url("images/local.png") 1x, "images/retina.png" type("image/png") 2x); }</style><div class="report"></div>`),
   'offline gate must allow local image-set candidates with nested functions',
+);
+assert.throws(
+  () => assertOfflineStandaloneReport(`<style>.report { background-image: -webkit-image-set("https://example.invalid/tracker.png" 1x); }</style><div class="report"></div>`),
+  /styles must not load a network resource/,
+  'offline gate must reject remote -webkit-image-set candidates',
+);
+assert.doesNotThrow(
+  () => assertOfflineStandaloneReport(`<style>.report { background-image: -webkit-image-set("images/tracker.png" 1x, "images/retina.png" 2x); }</style><div class="report"></div>`),
+  'offline gate must allow all-local -webkit-image-set candidates',
 );
 assert.throws(
   () => assertOfflineStandaloneReport(`<div style='font-family:"\\22";background-image:url(https://example.invalid/tracker.png)'>visible</div>`),

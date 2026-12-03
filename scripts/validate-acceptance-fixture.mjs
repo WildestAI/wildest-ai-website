@@ -368,7 +368,8 @@ function cssResourceUrls(value) {
       if (quote) {
         if (character === '\\') index += 1;
         else if (character === quote || character === '\n' || character === '\r' || character === '\f') quote = undefined;
-      } else if (character === '"' || character === "'") quote = character;
+      } else if (character === '\\') index += 1;
+      else if (character === '"' || character === "'") quote = character;
       else if (character === '(') depth += 1;
       else if (character === ')') depth -= 1;
       else if ((character === ',' && depth === 0) || character === undefined) {
@@ -682,6 +683,11 @@ assert.throws(
   'offline gate must inspect image-set candidates after nested functions',
 );
 assert.throws(
+  () => assertOfflineStandaloneReport(`<style>.report { background-image: image-set(url(images/local\\(.png) 1x, "https://example.invalid/tracker.png" 2x); }</style><div class="report"></div>`),
+  /styles must not load a network resource/,
+  'offline gate must inspect image-set candidates after escaped parentheses in nested URLs',
+);
+assert.throws(
   () => assertOfflineStandaloneReport(`<style>.report { background-image: image-set("images/local.png" type("image/png") 1x, "https://example.invalid/tracker.png" 2x); }</style><div class="report"></div>`),
   /styles must not load a network resource/,
   'offline gate must ignore type strings while inspecting every image-set candidate',
@@ -693,6 +699,10 @@ assert.doesNotThrow(
 assert.doesNotThrow(
   () => assertOfflineStandaloneReport(`<style>.report { background-image: image-set(url("images/local.png") 1x, "images/retina.png" type("image/png") 2x); }</style><div class="report"></div>`),
   'offline gate must allow local image-set candidates with nested functions',
+);
+assert.doesNotThrow(
+  () => assertOfflineStandaloneReport(`<style>.report { background-image: image-set(url(images/local\\(.png) 1x, "images/retina.png" 2x); }</style><div class="report"></div>`),
+  'offline gate must allow image-set candidates after escaped parentheses in nested local URLs',
 );
 assert.throws(
   () => assertOfflineStandaloneReport(`<style>.report { background-image: -webkit-image-set("https://example.invalid/tracker.png" 1x); }</style><div class="report"></div>`),

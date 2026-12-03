@@ -367,7 +367,7 @@ function cssResourceUrls(value) {
     if (url !== undefined) urls.push(decodeCssEscapes(url));
   };
   for (const argument of cssFunctions(css, 'url')) {
-    const trimmed = argument.trimStart();
+    const trimmed = argument.replace(/^[\t\n\f\r ]+/, '');
     addUrl(cssString(trimmed) ?? trimmed.match(/^([^\t\n\f\r )]+)/)?.[1]);
   }
   for (let index = 0; index < css.length; index += 1) {
@@ -394,7 +394,7 @@ function cssResourceUrls(value) {
       else if (character === '(') depth += 1;
       else if (character === ')') depth -= 1;
       else if ((character === ',' && depth === 0) || character === undefined) {
-        candidates.push(argument.slice(candidateStart, index).trimStart());
+        candidates.push(argument.slice(candidateStart, index).replace(/^[\t\n\f\r ]+/, ''));
         candidateStart = index + 1;
       }
     }
@@ -651,6 +651,10 @@ assert.throws(
 assert.doesNotThrow(
   () => assertOfflineStandaloneReport('<div style="background-image: url(images/tracker.png)"></div>'),
   'offline gate must allow local style URLs',
+);
+assert.doesNotThrow(
+  () => assertOfflineStandaloneReport('<div style="background-image: url( https://example.invalid/local.png)"></div>'),
+  'offline gate must preserve non-CSS whitespace in relative CSS URLs',
 );
 assert.throws(
   () => assertOfflineStandaloneReport('<div style="background-image: u\\72l(https://example.invalid/tracker.png)"></div>'),

@@ -221,7 +221,8 @@ function cssWithoutComments(value) {
       quote = character;
       result += character;
     } else if (value.slice(index, index + 4).toLowerCase() === 'url('
-      && !isCssIdentifierCharacter(value[index - 1])) {
+      && !isCssIdentifierCharacter(value[index - 1])
+      && !/^[\t\n\f\r ]*['"]/.test(value.slice(index + 4))) {
       // `/*` is URL data inside an unquoted url() token, not a comment opener.
       // Keep the token intact so the resource scanner can inspect every layer.
       let cursor = index;
@@ -641,6 +642,11 @@ assert.throws(
   () => assertOfflineStandaloneReport('<div style="background-image:url(images/*),url(https://example.invalid/tracker.png)"></div>'),
   /styles must not load a network resource/,
   'offline gate must preserve comment-like text inside unquoted CSS URLs',
+);
+assert.throws(
+  () => assertOfflineStandaloneReport(`<div style='background-image:url("images/local.png" /* " */);background-image:url(https://example.invalid/tracker.png)'></div>`),
+  /styles must not load a network resource/,
+  'offline gate must discard comments after quoted CSS URLs',
 );
 assert.doesNotThrow(
   () => assertOfflineStandaloneReport('<div style="background-image: url(images/tracker.png)"></div>'),

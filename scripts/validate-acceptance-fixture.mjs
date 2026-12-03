@@ -220,6 +220,17 @@ function cssWithoutComments(value) {
     if (character === '"' || character === "'") {
       quote = character;
       result += character;
+    } else if (value.slice(index, index + 4).toLowerCase() === 'url('
+      && !isCssIdentifierCharacter(value[index - 1])) {
+      // `/*` is URL data inside an unquoted url() token, not a comment opener.
+      // Keep the token intact so the resource scanner can inspect every layer.
+      let cursor = index;
+      for (; cursor < value.length; cursor += 1) {
+        result += value[cursor];
+        if (value[cursor] === '\\') result += value[++cursor] ?? '';
+        else if (value[cursor] === ')') break;
+      }
+      index = cursor;
     } else if (character === '/' && value[index + 1] === '*') {
       const end = value.indexOf('*/', index + 2);
       result += ' '.repeat((end < 0 ? value.length : end + 2) - index);
@@ -625,6 +636,11 @@ assert.throws(
   () => assertOfflineStandaloneReport('<div style="background:\\/*;background-image:url(https://example.invalid/x.png);*/">visible</div>'),
   /styles must not load a network resource/,
   'offline gate must not treat an escaped slash as a CSS comment opener',
+);
+assert.throws(
+  () => assertOfflineStandaloneReport('<div style="background-image:url(images/*),url(https://example.invalid/tracker.png)"></div>'),
+  /styles must not load a network resource/,
+  'offline gate must preserve comment-like text inside unquoted CSS URLs',
 );
 assert.doesNotThrow(
   () => assertOfflineStandaloneReport('<div style="background-image: url(images/tracker.png)"></div>'),

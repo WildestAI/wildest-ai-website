@@ -312,7 +312,16 @@ function cssFunctions(value, name) {
         else if (nested === nestedQuote || nested === '\n' || nested === '\r' || nested === '\f') nestedQuote = undefined;
       } else if (nested === '\\') cursor += 1;
       else if (nested === '"' || nested === "'") nestedQuote = nested;
-      else if (nested === '(') depth += 1;
+      else if (nested === '(' && expression === 'url') {
+        // An unescaped parenthesis makes an unquoted URL a bad-url token.
+        // Recover at its next unescaped closing parenthesis so later CSS
+        // declarations remain visible to the outer scanner.
+        for (cursor += 1; cursor < value.length; cursor += 1) {
+          if (value[cursor] === '\\') cursor += 1;
+          else if (value[cursor] === ')') break;
+        }
+        break;
+      } else if (nested === '(') depth += 1;
       else if (nested === ')' && --depth === 0) break;
     }
     functions.push(value.slice(start, cursor));
@@ -735,6 +744,11 @@ assert.throws(
   () => assertOfflineStandaloneReport('<div style="background-image: url(images/local\\(.png), url(https://example.invalid/tracker.png)"></div>'),
   /network resource/,
   'offline gate must continue after escaped parentheses in an unquoted local CSS URL',
+);
+assert.throws(
+  () => assertOfflineStandaloneReport('<div style="background:url(local(.png);background-image:url(https://example.invalid/tracker.png)"></div>'),
+  /network resource/,
+  'offline gate must recover from a bad unquoted URL before scanning later declarations',
 );
 for (const css of [
   '@import"https://example.invalid/tracker.css";',

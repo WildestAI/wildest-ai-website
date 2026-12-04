@@ -241,18 +241,6 @@ function cssWithoutComments(value) {
   return result;
 }
 
-function isOutsideCssString(value, end) {
-  let quote;
-  for (let index = 0; index < end; index += 1) {
-    const character = value[index];
-    if (quote) {
-      if (character === '\\') index += 1;
-      else if (character === quote || character === '\n' || character === '\r' || character === '\f') quote = undefined;
-    } else if (character === '"' || character === "'") quote = character;
-  }
-  return quote === undefined;
-}
-
 function isCssIdentifierCharacter(character) {
   return /[a-z0-9_-]/i.test(character) || (character?.codePointAt(0) ?? 0) >= 0x80;
 }
@@ -370,8 +358,19 @@ function cssResourceUrls(value) {
     const trimmed = argument.replace(/^[\t\n\f\r ]+/, '');
     addUrl(cssString(trimmed) ?? trimmed.match(/^([^\t\n\f\r )]+)/)?.[1]);
   }
+  let importQuote;
   for (let index = 0; index < css.length; index += 1) {
-    if (css[index] !== '@' || !isOutsideCssString(css, index)) continue;
+    const character = css[index];
+    if (importQuote) {
+      if (character === '\\') index += 1;
+      else if (character === importQuote || character === '\n' || character === '\r' || character === '\f') importQuote = undefined;
+      continue;
+    }
+    if (character === '"' || character === "'") {
+      importQuote = character;
+      continue;
+    }
+    if (character !== '@') continue;
     const identifier = cssIdentifierAt(css, index + 1);
     if (identifier.decoded.toLowerCase() !== 'import') continue;
     let cursor = identifier.end;
@@ -685,6 +684,10 @@ assert.throws(
 assert.doesNotThrow(
   () => assertOfflineStandaloneReport(`<style>/* ${'x'.repeat(50_000)} */</style>`),
   'offline gate must scan long resource-free comments without quadratic whitespace rescans',
+);
+assert.doesNotThrow(
+  () => assertOfflineStandaloneReport(`<style>.report { content: "${'@'.repeat(200_000)}"; }</style>`),
+  'offline gate must scan a long quoted at-sign sequence linearly',
 );
 assert.throws(
   () => assertOfflineStandaloneReport(`<style>

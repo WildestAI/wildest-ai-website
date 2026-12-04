@@ -707,8 +707,8 @@ assert.throws(
   'offline gate must preserve an escaped CRLF continuation in CSS strings',
 );
 assert.throws(
-  () => assertOfflineStandaloneReport(String.raw`<div style='background-image:url("https:\
-//example.invalid/tracker.png")'></div>`),
+  () => assertOfflineStandaloneReport(String.raw`<div style='background-image:url("ht\
+tps://example.invalid/tracker.png")'></div>`),
   /styles must not load a network resource/,
   'offline gate must decode an escaped newline in a remote CSS URL',
 );

@@ -197,9 +197,10 @@ function decodeCssCodePoint(hex) {
 }
 
 function decodeCssEscapes(value) {
-  return value.replace(/\\([0-9a-f]{1,6})(?:[\t\n\f\r ]+)?|\\(.)/gi, (_, hex, escaped) => (
-    hex === undefined ? escaped : decodeCssCodePoint(hex)
-  ));
+  return value.replace(/\\(?:\r\n|[\n\r\f])|\\([0-9a-f]{1,6})(?:[\t\n\f\r ]+)?|\\(.)/gi, (match, hex, escaped) => {
+    if (/^\\(?:\r\n|[\n\r\f])$/.test(match)) return '';
+    return hex === undefined ? escaped : decodeCssCodePoint(hex);
+  });
 }
 
 function cssWithoutComments(value) {
@@ -364,6 +365,10 @@ function cssResourceUrls(value) {
     if (importQuote) {
       if (character === '\\') index += 1;
       else if (character === importQuote || character === '\n' || character === '\r' || character === '\f') importQuote = undefined;
+      continue;
+    }
+    if (character === '\\') {
+      index += 1;
       continue;
     }
     if (character === '"' || character === "'") {
@@ -702,6 +707,17 @@ assert.throws(
   'offline gate must preserve an escaped CRLF continuation in CSS strings',
 );
 assert.throws(
+  () => assertOfflineStandaloneReport(String.raw`<div style='background-image:url("https:\
+//example.invalid/tracker.png")'></div>`),
+  /styles must not load a network resource/,
+  'offline gate must decode an escaped newline in a remote CSS URL',
+);
+assert.doesNotThrow(
+  () => assertOfflineStandaloneReport(String.raw`<div style='background-image:url("images/\
+tracker.png")'></div>`),
+  'offline gate must allow a local CSS URL with an escaped newline',
+);
+assert.throws(
   () => assertOfflineStandaloneReport(`<div style="background-image: image-set('https://example.invalid/tracker.png' 1x)"></div>`),
   /styles must not load a network resource/,
   'offline gate must reject remote image-set string candidates',
@@ -809,6 +825,15 @@ assert.doesNotThrow(
 assert.doesNotThrow(
   () => assertOfflineStandaloneReport('<style>@\\69  mport"https://example.invalid/tracker.css";</style>'),
   'offline gate must preserve a second whitespace character after a hexadecimal CSS escape',
+);
+assert.throws(
+  () => assertOfflineStandaloneReport('<style>@import url(local\\".css); @import "https://example.invalid/tracker.css";</style>'),
+  /styles must not load a network resource/,
+  'offline gate must scan imports after escaped quotes in unquoted URLs',
+);
+assert.doesNotThrow(
+  () => assertOfflineStandaloneReport('<style>@import url(local\\".css); @import "styles/local.css";</style>'),
+  'offline gate must allow local imports after escaped quotes in unquoted URLs',
 );
 
 const standaloneHrefUrls = extractAnchorHrefs(standaloneHtml)

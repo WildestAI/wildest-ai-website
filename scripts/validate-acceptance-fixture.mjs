@@ -184,7 +184,29 @@ function normalizeUrlValue(value) {
 }
 
 function srcsetUrls(value) {
-  return value.split(',').map((candidate) => candidate.trim().split(/[\t\n\f\r ]+/, 1)[0]).filter(Boolean);
+  const urls = [];
+  let index = 0;
+  while (index < value.length) {
+    while (/[\t\n\f\r ,]/.test(value[index] ?? '')) index += 1;
+    if (index >= value.length) break;
+
+    const start = index;
+    const isDataUrl = value.slice(index, index + 5).toLowerCase() === 'data:';
+    while (index < value.length && (isDataUrl || value[index] !== ',') && !/[\t\n\f\r ]/.test(value[index])) index += 1;
+    const url = value.slice(start, index);
+    const trailingComma = isDataUrl && /,+$/.test(url);
+    urls.push(trailingComma ? url.replace(/,+$/, '') : url);
+
+    // A data URL legitimately contains commas. A trailing comma, however,
+    // terminates that candidate; resume with the candidate after it.
+    if (trailingComma) continue;
+
+    // Its descriptor (if any) ends at the next comma, which begins the
+    // following srcset candidate.
+    while (index < value.length && value[index] !== ',') index += 1;
+    if (value[index] === ',') index += 1;
+  }
+  return urls;
 }
 
 function decodeCssCodePoint(hex) {
@@ -496,6 +518,20 @@ assert.throws(
   () => assertOfflineStandaloneReport('<img src="https:example.invalid/tracker.png">'),
   /must not load a network resource/,
   'offline gate must reject remote automatic resources without slash-prefixed schemes',
+);
+assert.doesNotThrow(
+  () => assertOfflineStandaloneReport('<img srcset="data:text/plain,https://evidence.invalid 1x">'),
+  'offline gate must not mistake text inside an inline data URL for another srcset candidate',
+);
+assert.throws(
+  () => assertOfflineStandaloneReport('<img srcset="data:image/svg+xml,%3Csvg%3E, https://example.invalid/tracker.png 2x">'),
+  /must not load a network resource/,
+  'offline gate must inspect candidates after a trailing inline data URL comma',
+);
+assert.throws(
+  () => assertOfflineStandaloneReport('<img srcset="data:image/svg+xml,%3Csvg%3E 1x, https://example.invalid/tracker.png 2x">'),
+  /must not load a network resource/,
+  'offline gate must inspect candidates after an inline data URL descriptor',
 );
 assert.throws(
   () => assertOfflineStandaloneReport('<img src="\\\\example.invalid/tracker.png">'),

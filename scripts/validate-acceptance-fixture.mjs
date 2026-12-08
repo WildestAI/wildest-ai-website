@@ -31,6 +31,14 @@ assert.equal(
   3,
   'each topology control must identify the evidence panel it updates',
 );
+assert.match(proofComponent, /const topologySelections: Selection\[\] = \["file", "relationship", "symbol"\];/, 'topology controls must retain their documented navigation order');
+assert.match(proofComponent, /onKeyDown=\{\(event\) => handleTopologyKeyDown\(event, "file"\)\}/, 'file topology control must support keyboard navigation');
+assert.match(proofComponent, /onKeyDown=\{\(event\) => handleTopologyKeyDown\(event, "relationship"\)\}/, 'relationship topology control must support keyboard navigation');
+assert.match(proofComponent, /onKeyDown=\{\(event\) => handleTopologyKeyDown\(event, "symbol"\)\}/, 'symbol topology control must support keyboard navigation');
+assert.match(proofComponent, /event\.key === "ArrowDown" \|\| event\.key === "ArrowRight"/, 'topology controls must support forward arrow navigation');
+assert.match(proofComponent, /event\.key === "ArrowUp" \|\| event\.key === "ArrowLeft"/, 'topology controls must support backward arrow navigation');
+assert.match(proofComponent, /event\.key === "Home"/, 'topology controls must support Home navigation');
+assert.match(proofComponent, /event\.key === "End"/, 'topology controls must support End navigation');
 assert.match(
   proofComponent,
   /<aside id="selected-diffgraph-evidence"[^>]*aria-live="polite"[^>]*aria-label="Selected DiffGraph evidence"/,

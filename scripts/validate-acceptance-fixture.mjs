@@ -39,6 +39,7 @@ assert.match(proofComponent, /event\.key === "ArrowDown" \|\| event\.key === "Ar
 assert.match(proofComponent, /event\.key === "ArrowUp" \|\| event\.key === "ArrowLeft"/, 'topology controls must support backward arrow navigation');
 assert.match(proofComponent, /event\.key === "Home"/, 'topology controls must support Home navigation');
 assert.match(proofComponent, /event\.key === "End"/, 'topology controls must support End navigation');
+assert.match(proofComponent, /if \(event\.altKey \|\| event\.ctrlKey \|\| event\.metaKey\) return;/, 'topology controls must leave modified browser shortcuts unhandled');
 assert.match(
   proofComponent,
   /<aside id="selected-diffgraph-evidence"[^>]*aria-live="polite"[^>]*aria-label="Selected DiffGraph evidence"/,

@@ -4,7 +4,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import artifact from "@/data/greeting-structural.json";
 import fixture from "@/data/daily-driver-fixture.json";
 import coverage from "@/data/daily-driver-acceptance-coverage.json";
-import { useState } from "react";
+import { useRef, useState, type KeyboardEvent } from "react";
 import { ExternalLink, FileCode2, GitBranch, Info, Network, Quote } from "lucide-react";
 
 const sampleDiffUrl = "/examples/greeting.diff";
@@ -18,6 +18,8 @@ const acceptanceCoverageUrl = "/examples/daily-driver-acceptance-coverage.json";
 const schemaUrl = `https://github.com/WildestAI/wild/blob/${fixture.source.commit}/diffgraph/schema/diffgraph-v2.schema.json`;
 
 type Selection = "file" | "symbol" | "relationship";
+
+const topologySelections: Selection[] = ["file", "relationship", "symbol"];
 
 type GitBlobProvenance = {
   old_oid: string;
@@ -50,6 +52,7 @@ function readGitBlobProvenance(file: typeof artifact.files[number]): GitBlobProv
 
 const DiffGraphProof = () => {
   const [selection, setSelection] = useState<Selection>("symbol");
+  const topologyControlRefs = useRef<Array<HTMLButtonElement | null>>([]);
   const measuredCriteria = coverage.criteria.filter((criterion) => criterion.status === "baseline-evidence");
   const incompleteCriteria = coverage.criteria.filter((criterion) => criterion.status !== "baseline-evidence");
   const file = artifact.files[0];
@@ -66,6 +69,23 @@ const DiffGraphProof = () => {
     : evidence.file ?? file.path;
   const sourceEvidenceUrl = evidence.kind === "ast_parse" ? sampleAfterBlobUrl : sampleDiffUrl;
   const sourceEvidenceLabel = evidence.kind === "ast_parse" ? "Git post-image" : "Textual diff";
+  const selectTopologyItem = (nextSelection: Selection) => setSelection(nextSelection);
+  const handleTopologyKeyDown = (event: KeyboardEvent<HTMLButtonElement>, currentSelection: Selection) => {
+    if (event.altKey || event.ctrlKey || event.metaKey) return;
+
+    const currentIndex = topologySelections.indexOf(currentSelection);
+    let nextIndex: number | undefined;
+
+    if (event.key === "Home") nextIndex = 0;
+    if (event.key === "End") nextIndex = topologySelections.length - 1;
+    if (event.key === "ArrowDown" || event.key === "ArrowRight") nextIndex = (currentIndex + 1) % topologySelections.length;
+    if (event.key === "ArrowUp" || event.key === "ArrowLeft") nextIndex = (currentIndex - 1 + topologySelections.length) % topologySelections.length;
+    if (nextIndex === undefined) return;
+
+    event.preventDefault();
+    selectTopologyItem(topologySelections[nextIndex]);
+    topologyControlRefs.current[nextIndex]?.focus();
+  };
 
   return (
     <section className="py-20 bg-secondary/30" aria-labelledby="diffgraph-proof-title">
@@ -95,19 +115,19 @@ const DiffGraphProof = () => {
             <CardHeader className="space-y-3">
               <CardTitle className="text-xl">Interactive topology</CardTitle>
               <p className="text-sm text-muted-foreground">
-                Select a node or relationship to inspect its source evidence. Keyboard users can tab to each control and activate it with Enter or Space.
+                Select a node or relationship to inspect its source evidence. Keyboard users can tab to the topology, use Arrow keys, Home, or End to move between items, and activate controls with Enter or Space.
               </p>
             </CardHeader>
             <CardContent className="grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_minmax(16rem,.8fr)] gap-6">
               <div className="rounded-lg border border-border bg-muted/30 p-5" role="group" aria-label="DiffGraph topology">
                 <div className="flex flex-col items-center gap-3 text-center">
-                  <button type="button" onClick={() => setSelection("file")} aria-pressed={selection === "file"} aria-controls="selected-diffgraph-evidence" className={`w-full max-w-sm rounded-lg border p-4 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${selection === "file" ? "border-primary bg-primary/10" : "border-border bg-background hover:bg-accent"}`}>
+                  <button ref={(element) => { topologyControlRefs.current[0] = element; }} type="button" onClick={() => selectTopologyItem("file")} onKeyDown={(event) => handleTopologyKeyDown(event, "file")} aria-pressed={selection === "file"} aria-controls="selected-diffgraph-evidence" className={`w-full max-w-sm rounded-lg border p-4 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${selection === "file" ? "border-primary bg-primary/10" : "border-border bg-background hover:bg-accent"}`}>
                     <span className="block text-xs text-muted-foreground">Changed file</span><span className="font-mono text-sm font-semibold">{file.path}</span>
                   </button>
                   <div className="h-8 border-l-2 border-dashed border-primary/60" aria-hidden="true" />
-                  <button type="button" onClick={() => setSelection("relationship")} aria-pressed={selection === "relationship"} aria-controls="selected-diffgraph-evidence" className={`rounded-full border px-3 py-1 text-xs transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${selection === "relationship" ? "border-primary bg-primary/10" : "border-border bg-background hover:bg-accent"}`}>{relationship.kind}</button>
+                  <button ref={(element) => { topologyControlRefs.current[1] = element; }} type="button" onClick={() => selectTopologyItem("relationship")} onKeyDown={(event) => handleTopologyKeyDown(event, "relationship")} aria-pressed={selection === "relationship"} aria-controls="selected-diffgraph-evidence" className={`rounded-full border px-3 py-1 text-xs transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${selection === "relationship" ? "border-primary bg-primary/10" : "border-border bg-background hover:bg-accent"}`}>{relationship.kind}</button>
                   <div className="h-8 border-l-2 border-dashed border-primary/60" aria-hidden="true" />
-                  <button type="button" onClick={() => setSelection("symbol")} aria-pressed={selection === "symbol"} aria-controls="selected-diffgraph-evidence" className={`w-full max-w-sm rounded-lg border p-4 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${selection === "symbol" ? "border-primary bg-primary/10" : "border-border bg-background hover:bg-accent"}`}>
+                  <button ref={(element) => { topologyControlRefs.current[2] = element; }} type="button" onClick={() => selectTopologyItem("symbol")} onKeyDown={(event) => handleTopologyKeyDown(event, "symbol")} aria-pressed={selection === "symbol"} aria-controls="selected-diffgraph-evidence" className={`w-full max-w-sm rounded-lg border p-4 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${selection === "symbol" ? "border-primary bg-primary/10" : "border-border bg-background hover:bg-accent"}`}>
                     <span className="block text-xs text-muted-foreground">Changed {symbol.kind}</span><span className="font-mono text-sm font-semibold">{symbol.qualified_name}()</span>
                   </button>
                 </div>

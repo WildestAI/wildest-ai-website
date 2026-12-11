@@ -2,6 +2,7 @@
 
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
+import { execFileSync } from 'node:child_process';
 import { readFile } from 'node:fs/promises';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
@@ -25,21 +26,23 @@ const canonicalArtifactPath = 'src/data/greeting-structural.json';
 const canonicalArtifact = await readFile(canonicalArtifactPath, 'utf8');
 const releaseTruth = JSON.parse(await readFile('src/data/release-truth.json', 'utf8'));
 const proofComponent = await readFile('src/components/DiffGraphProof.tsx', 'utf8');
+const topologyNavigation = await readFile('src/lib/topology-navigation.ts', 'utf8');
 assert.match(proofComponent, /role="group" aria-label="DiffGraph topology"/, 'interactive topology must expose a labeled control group');
 assert.equal(
   (proofComponent.match(/aria-controls="selected-diffgraph-evidence"/g) ?? []).length,
   3,
   'each topology control must identify the evidence panel it updates',
 );
-assert.match(proofComponent, /const topologySelections: Selection\[\] = \["file", "relationship", "symbol"\];/, 'topology controls must retain their documented navigation order');
+assert.match(topologyNavigation, /topologySelections = \["file", "relationship", "symbol"\]/, 'topology controls must retain their documented navigation order');
 assert.match(proofComponent, /onKeyDown=\{\(event\) => handleTopologyKeyDown\(event, "file"\)\}/, 'file topology control must support keyboard navigation');
 assert.match(proofComponent, /onKeyDown=\{\(event\) => handleTopologyKeyDown\(event, "relationship"\)\}/, 'relationship topology control must support keyboard navigation');
 assert.match(proofComponent, /onKeyDown=\{\(event\) => handleTopologyKeyDown\(event, "symbol"\)\}/, 'symbol topology control must support keyboard navigation');
-assert.match(proofComponent, /event\.key === "ArrowDown" \|\| event\.key === "ArrowRight"/, 'topology controls must support forward arrow navigation');
-assert.match(proofComponent, /event\.key === "ArrowUp" \|\| event\.key === "ArrowLeft"/, 'topology controls must support backward arrow navigation');
-assert.match(proofComponent, /event\.key === "Home"/, 'topology controls must support Home navigation');
-assert.match(proofComponent, /event\.key === "End"/, 'topology controls must support End navigation');
-assert.match(proofComponent, /if \(event\.altKey \|\| event\.ctrlKey \|\| event\.metaKey\) return;/, 'topology controls must leave modified browser shortcuts unhandled');
+assert.match(topologyNavigation, /event\.key === "ArrowDown" \|\| event\.key === "ArrowRight"/, 'topology controls must support forward arrow navigation');
+assert.match(topologyNavigation, /event\.key === "ArrowUp" \|\| event\.key === "ArrowLeft"/, 'topology controls must support backward arrow navigation');
+assert.match(topologyNavigation, /event\.key === "Home"/, 'topology controls must support Home navigation');
+assert.match(topologyNavigation, /event\.key === "End"/, 'topology controls must support End navigation');
+assert.match(proofComponent, /handleTopologyKey\(event, currentSelection, \{/, 'topology controls must use the tested keyboard handler');
+execFileSync('bun', ['scripts/validate-topology-key-navigation.ts'], { stdio: 'inherit' });
 assert.match(
   proofComponent,
   /<aside id="selected-diffgraph-evidence"[^>]*aria-live="polite"[^>]*aria-label="Selected DiffGraph evidence"/,

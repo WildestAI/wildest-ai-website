@@ -71,7 +71,8 @@ const DiffGraphProof = () => {
   const sourceEvidenceLabel = evidence.kind === "ast_parse" ? "Git post-image" : "Textual diff";
   const selectTopologyItem = (nextSelection: Selection) => setSelection(nextSelection);
   const handleTopologyKeyDown = (event: KeyboardEvent<HTMLButtonElement>, currentSelection: Selection) => {
-    if (event.altKey || event.ctrlKey || event.metaKey) return;
+    // Keep browser and assistive-technology modified key gestures available.
+    if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
 
     const currentIndex = topologySelections.indexOf(currentSelection);
     let nextIndex: number | undefined;

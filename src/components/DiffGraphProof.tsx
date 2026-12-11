@@ -6,7 +6,8 @@ import fixture from "@/data/daily-driver-fixture.json";
 import coverage from "@/data/daily-driver-acceptance-coverage.json";
 import { useRef, useState, type KeyboardEvent } from "react";
 import { ExternalLink, FileCode2, GitBranch, Info, Network, Quote } from "lucide-react";
-import { nextTopologySelection, topologySelections, type TopologySelection } from "@/lib/topology-navigation";
+import { topologySelections, type TopologySelection } from "@/lib/topology-navigation";
+import { handleTopologyKey } from "@/lib/topology-key-handler";
 
 const sampleDiffUrl = "/examples/greeting.diff";
 const sampleBeforeBlobUrl = "/examples/greeting.before.py";
@@ -70,12 +71,10 @@ const DiffGraphProof = () => {
   const sourceEvidenceLabel = evidence.kind === "ast_parse" ? "Git post-image" : "Textual diff";
   const selectTopologyItem = (nextSelection: Selection) => setSelection(nextSelection);
   const handleTopologyKeyDown = (event: KeyboardEvent<HTMLButtonElement>, currentSelection: Selection) => {
-    const nextSelection = nextTopologySelection(event, currentSelection);
-    if (nextSelection === undefined) return;
-
-    event.preventDefault();
-    selectTopologyItem(nextSelection);
-    topologyControlRefs.current[topologySelections.indexOf(nextSelection)]?.focus();
+    handleTopologyKey(event, currentSelection, {
+      select: selectTopologyItem,
+      focus: (nextSelection) => topologyControlRefs.current[topologySelections.indexOf(nextSelection)]?.focus(),
+    });
   };
 
   return (

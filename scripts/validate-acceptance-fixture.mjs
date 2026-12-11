@@ -41,7 +41,7 @@ assert.match(topologyNavigation, /event\.key === "ArrowDown" \|\| event\.key ===
 assert.match(topologyNavigation, /event\.key === "ArrowUp" \|\| event\.key === "ArrowLeft"/, 'topology controls must support backward arrow navigation');
 assert.match(topologyNavigation, /event\.key === "Home"/, 'topology controls must support Home navigation');
 assert.match(topologyNavigation, /event\.key === "End"/, 'topology controls must support End navigation');
-assert.match(proofComponent, /nextTopologySelection\(event, currentSelection\)/, 'topology controls must use the tested keyboard-navigation behavior');
+assert.match(proofComponent, /handleTopologyKey\(event, currentSelection, \{/, 'topology controls must use the tested keyboard handler');
 execFileSync('bun', ['scripts/validate-topology-key-navigation.ts'], { stdio: 'inherit' });
 assert.match(
   proofComponent,

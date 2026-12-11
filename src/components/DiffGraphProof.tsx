@@ -6,6 +6,7 @@ import fixture from "@/data/daily-driver-fixture.json";
 import coverage from "@/data/daily-driver-acceptance-coverage.json";
 import { useRef, useState, type KeyboardEvent } from "react";
 import { ExternalLink, FileCode2, GitBranch, Info, Network, Quote } from "lucide-react";
+import { nextTopologySelection, topologySelections, type TopologySelection } from "@/lib/topology-navigation";
 
 const sampleDiffUrl = "/examples/greeting.diff";
 const sampleBeforeBlobUrl = "/examples/greeting.before.py";
@@ -17,9 +18,7 @@ const reviewerTaskProtocolUrl = "/examples/daily-driver-review-task.json";
 const acceptanceCoverageUrl = "/examples/daily-driver-acceptance-coverage.json";
 const schemaUrl = `https://github.com/WildestAI/wild/blob/${fixture.source.commit}/diffgraph/schema/diffgraph-v2.schema.json`;
 
-type Selection = "file" | "symbol" | "relationship";
-
-const topologySelections: Selection[] = ["file", "relationship", "symbol"];
+type Selection = TopologySelection;
 
 type GitBlobProvenance = {
   old_oid: string;
@@ -71,21 +70,12 @@ const DiffGraphProof = () => {
   const sourceEvidenceLabel = evidence.kind === "ast_parse" ? "Git post-image" : "Textual diff";
   const selectTopologyItem = (nextSelection: Selection) => setSelection(nextSelection);
   const handleTopologyKeyDown = (event: KeyboardEvent<HTMLButtonElement>, currentSelection: Selection) => {
-    // Keep browser and assistive-technology modified key gestures available.
-    if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
-
-    const currentIndex = topologySelections.indexOf(currentSelection);
-    let nextIndex: number | undefined;
-
-    if (event.key === "Home") nextIndex = 0;
-    if (event.key === "End") nextIndex = topologySelections.length - 1;
-    if (event.key === "ArrowDown" || event.key === "ArrowRight") nextIndex = (currentIndex + 1) % topologySelections.length;
-    if (event.key === "ArrowUp" || event.key === "ArrowLeft") nextIndex = (currentIndex - 1 + topologySelections.length) % topologySelections.length;
-    if (nextIndex === undefined) return;
+    const nextSelection = nextTopologySelection(event, currentSelection);
+    if (nextSelection === undefined) return;
 
     event.preventDefault();
-    selectTopologyItem(topologySelections[nextIndex]);
-    topologyControlRefs.current[nextIndex]?.focus();
+    selectTopologyItem(nextSelection);
+    topologyControlRefs.current[topologySelections.indexOf(nextSelection)]?.focus();
   };
 
   return (
